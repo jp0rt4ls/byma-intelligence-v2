@@ -6,6 +6,8 @@ Prototipo conceptual independiente de **JMG Studio** para una evolución de la e
 
 > **En desarrollo:** sigo trabajando en este proyecto. Esta es la copia pública (v2), sin claves ni documentación interna.
 
+**Demo:** https://byma-intelligence-v2.vercel.app (se abre sin usuario ni contraseña)
+
 ![Terminal con gráfico de velas, panel de instrumentos y señales, sobre datos sintéticos](docs/captura.png)
 
 ## Qué muestra
