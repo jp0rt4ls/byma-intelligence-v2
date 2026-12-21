@@ -1,0 +1,4 @@
+# Configuración de gitleaks: reglas por defecto, sin desactivar ninguna. Las excepciones puntuales se
+# marcan en la línea exacta con gitleaks:allow y su motivo.
+[extend]
+useDefault = true

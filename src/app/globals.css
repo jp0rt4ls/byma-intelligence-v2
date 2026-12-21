@@ -1,0 +1,1887 @@
+/*
+ * Terminal DEMO: tema oscuro único, con la identidad "vidrio de agua" (TAREA-16).
+ * Tokens tomados del diseño de referencia aprobado (fondo, superficie, borde, azules y celeste).
+ * Los paneles son de vidrio: los contrastes WCAG se miden en tests/policy/contrast.test.ts contra el peor caso
+ * (el vidrio sobre la parte más clara del fondo, con el brillo, las cáusticas y la onda encima). Si alguno baja de
+ * 4,5:1, se sube la opacidad de --vidrio-panel.
+ * Sin fuentes externas: pila de sistema. Sin estilos en línea: la CSP no admite 'unsafe-inline'; los efectos de
+ * puntero solo asignan variables CSS desde VidrioInteractivo.
+ */
+:root {
+  color-scheme: dark;
+
+  --bg: #0b1628;
+  --surface: #122139;
+  --surface-2: #1a2538;
+  --border: #233552;
+  --selected: #142847;
+  --text: #e9e9ed;
+  --muted: #9aa3b5;
+  --divider: rgb(233 233 237 / 16%);
+
+  --accent-100: #eef5ff;
+  --accent-200: #d8e8ff;
+  --accent-300: #b4d3ff;
+  --accent-400: #82b5f7;
+  --accent-500: #4f93ea;
+  --accent-600: #2f73cf;
+  --accent-800: #1c3e72;
+  --accent-900: #142847;
+  --celeste: #3cc8e6;
+  --cian: #9be7f5;
+
+  --up: #4fd18b;
+  --down: #f2757a;
+  --warn: #ffd27a;
+  --focus: #ffd27a;
+
+  --sp-1: 2.8px;
+  --sp-2: 5.6px;
+  --sp-3: 8.4px;
+  --sp-4: 11.2px;
+  --sp-5: 16.8px;
+  --sp-6: 22.4px;
+
+  --r-sm: 4px;
+  --r-md: 8px;
+  --r-lg: 14px;
+
+  --fs-11: 0.6875rem;
+  --fs-12: 0.75rem;
+  --fs-13: 0.8125rem;
+  --fs-15: 0.9375rem;
+  --fs-26: 1.625rem;
+  --fs-34: 2.125rem;
+
+  /* Vidrio de agua (TAREA-16). La prueba de contraste lee estos valores. */
+  --fondo-arriba: #081222;
+  --fondo-abajo: #1b3a9c;
+  --vidrio-panel: rgb(8 18 34 / 90%);
+  --vidrio-desenfoque: 18px;
+  --vidrio-saturacion: 1.4;
+  --vidrio-columna: rgb(255 255 255 / 4%);
+  --vidrio-palabra: rgb(255 255 255 / 6%);
+  --vidrio-luz: rgb(255 255 255 / 3%);
+  --vidrio-caustica: rgb(155 231 245 / 3%);
+  --vidrio-onda: rgb(155 231 245 / 3%);
+  --vidrio-borde-luz: rgb(255 255 255 / 20%);
+  --vidrio-aro: rgb(255 255 255 / 7%);
+  --vidrio-sombra: rgb(1 4 12 / 70%);
+}
+
+/* Radio de la onda: registrado para que se pueda animar. */
+@property --onda-radio {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  min-height: 100vh;
+  background-color: var(--fondo-arriba);
+  background-image: linear-gradient(180deg, var(--fondo-arriba), var(--fondo-abajo));
+  color: var(--text);
+  font-family:
+    system-ui,
+    -apple-system,
+    "Segoe UI",
+    Roboto,
+    "Helvetica Neue",
+    Arial,
+    sans-serif;
+  font-size: var(--fs-13);
+  line-height: 1.45;
+  /* Cifras tabulares: los números se comparan en columnas. */
+  font-variant-numeric: tabular-nums;
+}
+
+h1,
+h2,
+h3,
+p,
+ul,
+ol,
+dl,
+dd,
+figure {
+  margin: 0;
+}
+
+ul,
+ol {
+  padding: 0;
+  list-style: none;
+}
+
+a {
+  color: var(--accent-400);
+}
+
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.up {
+  color: var(--up);
+}
+
+.down {
+  color: var(--down);
+}
+
+.neutral {
+  color: var(--muted);
+}
+
+.muted {
+  color: var(--muted);
+}
+
+/* Enlace para saltar al contenido: visible solo con el foco. */
+.skip-link {
+  position: absolute;
+  top: var(--sp-3);
+  left: var(--sp-3);
+  z-index: 10;
+  padding: var(--sp-3) var(--sp-4);
+  border-radius: var(--r-md);
+  background: var(--accent-100);
+  color: #0b1628;
+  font-weight: 600;
+  transform: translateY(-200%);
+}
+
+.skip-link:focus-visible,
+.skip-link:focus {
+  transform: none;
+}
+
+/* ---------- Encabezado ---------- */
+.topbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-4) var(--sp-5);
+  padding: var(--sp-4) var(--sp-6);
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  min-width: 0;
+}
+
+.brand-marks {
+  display: flex;
+  gap: 3px;
+}
+
+.brand-mark {
+  display: block;
+  width: 8px;
+  height: 22px;
+  border-radius: 2px;
+  background: var(--accent-600);
+  box-shadow: 0 0 10px rgb(47 115 207 / 55%);
+}
+
+.brand-mark + .brand-mark {
+  background: var(--celeste);
+  box-shadow: 0 0 10px rgb(60 200 230 / 50%);
+}
+
+.brand-text {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.2;
+}
+
+.brand-name {
+  font-size: var(--fs-15);
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.brand-name span {
+  color: var(--celeste);
+  font-weight: 300;
+}
+
+.brand-sub {
+  color: var(--muted);
+  font-size: var(--fs-11);
+  letter-spacing: 0.04em;
+}
+
+.demo-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: var(--sp-2) var(--sp-4);
+  border: 1px solid var(--warn);
+  border-radius: 999px;
+  background: rgb(255 210 122 / 10%);
+  color: var(--warn);
+  font-size: var(--fs-12);
+  font-weight: 600;
+}
+
+.demo-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--warn);
+}
+
+.topbar-asof {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: var(--fs-12);
+}
+
+.topbar-asof strong {
+  color: var(--text);
+  font-weight: 500;
+}
+
+/* ---------- Estructura ---------- */
+.terminal {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-5);
+  padding: 0 var(--sp-6) var(--sp-6);
+}
+
+/* Va sobre el fondo sin vidrio: usa --text, que se prueba contra la parte más clara del fondo. */
+.page-title {
+  color: var(--text);
+  font-size: clamp(1.75rem, 1.2rem + 2vw, 2.75rem);
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  line-height: 1.05;
+}
+
+.peso-fino {
+  font-weight: 300;
+}
+
+.panel {
+  position: relative;
+  isolation: isolate;
+  min-width: 0;
+  padding: var(--sp-5);
+  border-radius: var(--r-lg);
+}
+
+/* Vidrio: el panel y las franjas con texto que no van dentro de un panel. */
+.panel,
+.topbar,
+.ticker,
+.notices,
+.site-footer p {
+  background: var(--vidrio-panel);
+  -webkit-backdrop-filter: blur(var(--vidrio-desenfoque)) saturate(var(--vidrio-saturacion));
+  backdrop-filter: blur(var(--vidrio-desenfoque)) saturate(var(--vidrio-saturacion));
+}
+
+/* Borde de luz arriba, aro tenue y sombra profunda. */
+.panel,
+.ticker,
+.site-footer p {
+  box-shadow:
+    inset 0 1px 0 var(--vidrio-borde-luz),
+    0 0 0 1px var(--vidrio-aro),
+    0 24px 48px -16px var(--vidrio-sombra);
+}
+
+.panel-title {
+  margin-bottom: var(--sp-4);
+  color: var(--muted);
+  font-size: var(--fs-11);
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.panel-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--sp-2) var(--sp-4);
+  margin-bottom: var(--sp-4);
+}
+
+.panel-heading h2 {
+  font-size: var(--fs-15);
+  font-weight: 800;
+}
+
+.panel-note {
+  color: var(--muted);
+  font-size: var(--fs-12);
+}
+
+.row-main {
+  display: grid;
+  grid-template-columns: minmax(250px, 300px) minmax(0, 1fr);
+  gap: var(--sp-5);
+  align-items: start;
+}
+
+.row-panels {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+  gap: var(--sp-5);
+}
+
+.row-panels > .panel-wide {
+  grid-column: 1 / -1;
+}
+
+/*
+ * Referencias (TAREA-07): dólares, riesgo país y sectores comparten una fila; el ADR va abajo a todo el ancho. Sin
+ * huecos (TAREA-18): flex y no grid, para que un panel que pasa solo a la fila de abajo la complete, y los paneles de
+ * una fila se estiran a la misma altura.
+ */
+.row-referencias {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-5);
+}
+
+.row-referencias > * {
+  flex: 1 1 min(100%, 320px);
+}
+
+/* Mapa de calor y comparador comparten la fila: el comparador toma el ancho que sobra. */
+@media (min-width: 900px) {
+  .row-panels {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr);
+  }
+}
+
+/*
+ * Instrumentos y gráfico (TAREA-18): la fila mide lo que mide el gráfico. contain: size hace que el panel de
+ * instrumentos no aporte altura; se estira a la de la fila y su lista usa el alto que queda, con scroll propio.
+ * En em y no en px: 900 px con el texto normal. Con el texto agrandado (al 200 %, 1800 px), cada instrumento es más
+ * alto que el espacio de la lista, así que la regla no se aplica y la lista se ve entera, como antes.
+ */
+@media (min-width: 56.25em) {
+  .row-main {
+    align-items: stretch;
+  }
+
+  .row-main > .side {
+    contain: size;
+  }
+
+  .side-list {
+    flex: 1 1 0;
+    min-height: 0;
+    overflow-y: auto;
+    scrollbar-width: thin;
+  }
+}
+
+@media (max-width: 899px) {
+  .row-main {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .topbar-asof {
+    margin-left: 0;
+  }
+}
+
+@media (max-width: 599px) {
+  .topbar {
+    padding: var(--sp-4) var(--sp-5);
+  }
+
+  .terminal {
+    padding: 0 var(--sp-4) var(--sp-5);
+  }
+
+  .panel {
+    padding: var(--sp-4);
+  }
+}
+
+/* ---------- Avisos ---------- */
+.notices {
+  padding: var(--sp-4) var(--sp-5);
+  border: 1px solid var(--warn);
+  border-radius: var(--r-md);
+  background: linear-gradient(rgb(255 210 122 / 8%), rgb(255 210 122 / 8%)), var(--vidrio-panel);
+}
+
+.notices ul {
+  margin-bottom: var(--sp-2);
+  padding-left: var(--sp-5);
+  list-style: disc;
+}
+
+/* ---------- Cinta ---------- */
+.ticker {
+  display: flex;
+  overflow-x: auto;
+  border-radius: var(--r-md);
+  scrollbar-width: thin;
+}
+
+/*
+ * Pista de la cinta: los ítems y su copia, que solo aparece cuando la cinta se mueve (TAREA-17). Quieta, la pista
+ * ocupa el ancho de la cinta y los ítems se comportan como antes: scroll propio o, a ≤600 px, varias líneas.
+ */
+.ticker-track {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+/* Con .ticker delante, para ganarle a .ticker ul. */
+.ticker .ticker-copia,
+.ticker-pausa {
+  display: none;
+}
+
+/*
+ * Botón para pausar la cinta, discreto a pedido de Juan (ronda 5): solo el ícono, en --muted, sobre un degradé que
+ * desvanece los ítems que pasan por debajo. Queda fijo en el borde derecho. Al pasar el mouse, con el foco o en pausa,
+ * el ícono toma --text. z-index: la pista animada (transform) va después en el HTML y lo taparía.
+ */
+.ticker-pausa {
+  position: sticky;
+  right: 0;
+  z-index: 1;
+  order: 1;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  align-self: stretch;
+  min-width: 2.5rem;
+  margin-left: auto;
+  padding: 0 var(--sp-3) 0 var(--sp-5);
+  border: 0;
+  border-radius: 0 var(--r-md) var(--r-md) 0;
+  background: linear-gradient(to right, transparent, var(--vidrio-panel) var(--sp-4));
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.ticker-pausa svg {
+  fill: currentColor;
+}
+
+.ticker-pausa:hover,
+.ticker-pausa:focus-visible,
+.ticker-pausa[aria-pressed="true"] {
+  color: var(--text);
+}
+
+.ticker-pausa:focus-visible {
+  outline-offset: -2px;
+}
+
+.ticker ul {
+  display: flex;
+  gap: var(--sp-6);
+  width: max-content;
+  padding: var(--sp-3) var(--sp-5);
+}
+
+.ticker a {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--sp-3);
+  padding: var(--sp-1) var(--sp-2);
+  border-radius: var(--r-sm);
+  color: var(--text);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.ticker a:hover {
+  background: var(--selected);
+}
+
+.ticker-symbol {
+  color: var(--muted);
+  font-size: var(--fs-11);
+  letter-spacing: 0.06em;
+}
+
+.ticker-last {
+  font-weight: 500;
+}
+
+/* Unidad del precio (ARS, USD MEP, USD CCL, puntos): sin ella no se sabe qué representa la cifra. */
+.unit {
+  color: var(--muted);
+  font-size: var(--fs-11);
+  font-weight: 400;
+}
+
+.ticker-pct {
+  font-size: var(--fs-12);
+}
+
+/* ---------- Panel lateral ---------- */
+.side {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+  padding: var(--sp-4) 0;
+}
+
+.side > .panel-title,
+.side-search,
+.side-hint {
+  margin: 0 var(--sp-4);
+}
+
+/* Buscador global (TAREA-11). */
+.search-shortcuts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2);
+  margin: 0 var(--sp-4);
+}
+
+.search-shortcuts .side-hint {
+  margin: 0;
+}
+
+.shortcut-toggle {
+  min-height: 24px;
+  padding: var(--sp-1) var(--sp-3);
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: var(--text);
+  font-size: var(--fs-12);
+}
+
+.shortcut-toggle[aria-pressed="false"] {
+  border-style: dashed;
+  color: var(--muted);
+}
+
+.side-search .side-hint {
+  margin: 0;
+}
+
+#buscar-estado {
+  font-size: var(--fs-13);
+}
+
+#buscar-estado:empty {
+  display: none;
+}
+
+/* Solo recibe el foco por programa (tabIndex -1) al abrir una ficha: se marca siempre que lo tenga. */
+#senal-titulo:focus,
+#radar-titulo:focus,
+#grafico-titulo:focus {
+  outline: 2px solid var(--accent-400);
+  outline-offset: 2px;
+}
+
+.side > .panel-title {
+  margin-bottom: 0;
+}
+
+.side-search {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+
+.side-search label {
+  color: var(--muted);
+  font-size: var(--fs-12);
+}
+
+.search-row {
+  display: flex;
+  gap: var(--sp-2);
+}
+
+.search-row input {
+  flex: 1;
+  min-width: 0;
+  padding: var(--sp-3) var(--sp-4);
+  /* --muted: el borde del campo llega a 3:1 contra el fondo (WCAG 1.4.11; TAREA-13). */
+  border: 1px solid var(--muted);
+  border-radius: var(--r-md);
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+}
+
+.search-row input::placeholder {
+  color: var(--muted);
+}
+
+.btn {
+  padding: var(--sp-3) var(--sp-4);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.btn:hover {
+  border-color: var(--accent-500);
+}
+
+.side-hint {
+  color: var(--muted);
+  font-size: var(--fs-11);
+}
+
+.side-list a {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 56px auto;
+  align-items: center;
+  gap: var(--sp-3);
+  padding: var(--sp-3) var(--sp-4);
+  border-left: 2px solid transparent;
+  color: var(--text);
+  text-decoration: none;
+}
+
+.side-list a:hover {
+  background: rgb(20 40 71 / 60%);
+}
+
+.side-list a[aria-current="true"] {
+  border-left-color: var(--accent-500);
+  background: var(--selected);
+}
+
+.side-list a:focus-visible {
+  outline-offset: -2px;
+}
+
+.row-id {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.row-symbol {
+  font-weight: 600;
+}
+
+.row-name {
+  /* Se parte en líneas en vez de cortarse con "…": con el texto ampliado no se pierde nada (TAREA-13). */
+  color: var(--muted);
+  font-size: var(--fs-11);
+  overflow-wrap: anywhere;
+}
+
+.row-quote {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  text-align: right;
+}
+
+.row-last {
+  font-weight: 500;
+}
+
+.row-pct {
+  font-size: var(--fs-11);
+}
+
+.spark {
+  display: block;
+  width: 56px;
+  height: 24px;
+}
+
+.side-empty {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  margin: 0 var(--sp-4);
+  color: var(--muted);
+}
+
+/* ---------- Gráfico ---------- */
+.chart-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--sp-4) var(--sp-6);
+  margin-bottom: var(--sp-4);
+}
+
+.chart-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-3);
+}
+
+.chart-title h2 {
+  font-size: var(--fs-26);
+  font-weight: 800;
+  line-height: 1.1;
+}
+
+.tag {
+  display: inline-block;
+  padding: var(--sp-1) var(--sp-3);
+  border-radius: var(--r-sm);
+  background: #2a3a55;
+  color: var(--text);
+  font-size: var(--fs-11);
+  font-weight: 500;
+}
+
+.chart-name {
+  color: var(--muted);
+}
+
+.chart-price {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--sp-2) var(--sp-4);
+  margin-top: var(--sp-3);
+}
+
+.chart-last {
+  font-size: var(--fs-34);
+  font-weight: 300;
+  line-height: 1.1;
+}
+
+.chart-currency {
+  color: var(--muted);
+  font-size: var(--fs-12);
+}
+
+.chart-change {
+  font-size: var(--fs-15);
+}
+
+.chart-book {
+  display: grid;
+  grid-template-columns: auto auto;
+  gap: var(--sp-1) var(--sp-4);
+  font-size: var(--fs-12);
+}
+
+.chart-book dt {
+  color: var(--muted);
+}
+
+.chart-book dd {
+  text-align: right;
+}
+
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-3) var(--sp-4);
+  margin-bottom: var(--sp-4);
+}
+
+.seg {
+  display: inline-flex;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+}
+
+.seg a {
+  min-width: 2.6em;
+  padding: var(--sp-2) var(--sp-4);
+  color: var(--text);
+  text-align: center;
+  text-decoration: none;
+}
+
+.seg a + a {
+  border-left: 1px solid var(--border);
+}
+
+.seg a:hover {
+  background: var(--surface-2);
+}
+
+.seg a[aria-current="true"] {
+  background: var(--selected);
+  box-shadow: inset 0 0 0 1px var(--accent-500);
+  color: var(--accent-300);
+}
+
+.seg a:focus-visible {
+  outline-offset: -3px;
+}
+
+.sma-control {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-3);
+  padding: var(--sp-2) var(--sp-4);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  color: var(--text);
+  text-decoration: none;
+}
+
+a.sma-control:hover {
+  border-color: var(--accent-500);
+}
+
+.sma-control[aria-disabled="true"] {
+  border-style: dashed;
+  color: var(--muted);
+}
+
+.sma-legend {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  font-size: var(--fs-12);
+}
+
+.legend-line {
+  display: inline-block;
+  width: 16px;
+  height: 0;
+  border-top: 2px solid var(--accent-200);
+}
+
+.legend-line.dashed {
+  border-top-style: dashed;
+}
+
+/* Leyendas de la TAREA-10: los mismos colores y trazos que el gráfico. */
+.legend-line.ema50 {
+  border-top-color: #c9a7ff;
+}
+
+.legend-line.ema200,
+.legend-line.signal {
+  border-top-color: #ffd27a;
+}
+
+.legend-line.dotted {
+  border-top-style: dotted;
+}
+
+.legend-line.macd {
+  border-top-color: #82b5f7;
+}
+
+.legend-bar {
+  display: inline-block;
+  width: 6px;
+  height: 10px;
+  background: linear-gradient(#4fd18b 50%, #f2757a 50%);
+  opacity: 0.7;
+}
+
+.readout {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2) var(--sp-5);
+  min-height: 1.5em;
+  margin-bottom: var(--sp-3);
+  font-size: var(--fs-12);
+}
+
+.readout dt {
+  display: inline;
+  margin-right: var(--sp-2);
+  color: var(--muted);
+}
+
+.readout dd {
+  display: inline;
+}
+
+.readout div {
+  white-space: nowrap;
+}
+
+.chart-frame {
+  position: relative;
+  border-radius: var(--r-md);
+  cursor: crosshair;
+  touch-action: pan-y;
+}
+
+.chart-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.chart-svg text {
+  fill: var(--muted);
+  font-size: 11px;
+  font-family: inherit;
+}
+
+.chart-svg .last-label {
+  fill: #0b1628;
+  font-weight: 600;
+}
+
+.chart-note {
+  margin-top: var(--sp-3);
+  color: var(--muted);
+  font-size: var(--fs-12);
+}
+
+.chart-data {
+  margin-top: var(--sp-4);
+}
+
+/* Rótulos de la TAREA-09: función DEMO sin fuente real e índice convertido. Pueden partirse en dos líneas. */
+.demo-badge {
+  display: inline-block;
+  max-width: 100%;
+  margin-top: var(--sp-1);
+  padding: var(--sp-1) var(--sp-2);
+  border: 1px solid var(--warn);
+  border-radius: var(--r-sm);
+  color: var(--warn);
+  font-size: var(--fs-11);
+  font-weight: 500;
+  line-height: 1.3;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+/* En la cinta, que tiene scroll propio, el rótulo no se parte. */
+.ticker-ref .demo-badge {
+  margin-top: 0;
+  white-space: nowrap;
+}
+
+/* Aclaración del CCL implícito, más visible que una nota común. */
+.adr-costs {
+  margin-top: var(--sp-3);
+  padding-left: var(--sp-3);
+  border-left: 2px solid var(--warn);
+  color: var(--text);
+  font-size: var(--fs-12);
+}
+
+.chart-data summary,
+.details-summary {
+  /* Objetivo táctil de 24 px de alto como mínimo (WCAG 2.2, 2.5.8; TAREA-13). */
+  min-height: 24px;
+  padding: var(--sp-1) 0;
+  width: max-content;
+  max-width: 100%;
+  color: var(--accent-400);
+  cursor: pointer;
+}
+
+.table-scroll {
+  max-height: 360px;
+  margin-top: var(--sp-3);
+  overflow: auto;
+  border-radius: var(--r-md);
+  box-shadow: 0 0 0 1px var(--border);
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--fs-12);
+}
+
+.table caption {
+  padding: var(--sp-3);
+  color: var(--muted);
+  text-align: left;
+}
+
+.table th,
+.table td {
+  padding: var(--sp-2) var(--sp-4);
+  border-bottom: 1px solid var(--divider);
+  text-align: right;
+  white-space: nowrap;
+}
+
+.table th:first-child,
+.table td:first-child {
+  text-align: left;
+}
+
+.table thead th {
+  position: sticky;
+  top: 0;
+  background: var(--surface-2);
+  color: var(--muted);
+  font-size: var(--fs-11);
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+/* ---------- Lectura ---------- */
+/* Flex y no grid: las tarjetas de la última fila se estiran hasta completarla, sin lugares vacíos (TAREA-18). */
+.insights-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-4);
+}
+
+/* min-width: 0 y overflow-wrap: con el texto agrandado, una tarjeta no se pasa del ancho de la fila. */
+.insights-grid > .insight {
+  flex: 1 1 min(100%, 220px);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.insight {
+  padding: var(--sp-4) var(--sp-5);
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+  box-shadow: 0 0 0 1px var(--border);
+}
+
+.insight-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  margin-bottom: var(--sp-2);
+}
+
+.insight-head h3 {
+  color: var(--muted);
+  font-size: var(--fs-11);
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.insight-value {
+  font-size: var(--fs-15);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.insight-value.neutral {
+  color: var(--text);
+}
+
+.limitations {
+  margin-top: var(--sp-4);
+  padding-left: var(--sp-5);
+  color: var(--muted);
+  font-size: var(--fs-12);
+  list-style: disc;
+}
+
+/* ---------- Mapa de calor ---------- */
+.heatmap-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: var(--r-md);
+}
+
+.heatmap-svg a rect {
+  stroke: var(--bg);
+  stroke-width: 2;
+}
+
+.heatmap-svg a[aria-current="true"] rect {
+  stroke: var(--accent-100);
+  stroke-width: 2.5;
+}
+
+.heatmap-svg a:hover rect {
+  opacity: 0.88;
+}
+
+.heatmap-svg a:focus {
+  outline: none;
+}
+
+.heatmap-svg a:focus-visible rect {
+  stroke: var(--focus);
+  stroke-width: 3;
+}
+
+.heatmap-svg text {
+  font-family: inherit;
+  pointer-events: none;
+}
+
+.heat-symbol {
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.heat-pct {
+  font-size: 11px;
+}
+
+.excluded {
+  margin-top: var(--sp-3);
+  color: var(--muted);
+  font-size: var(--fs-12);
+}
+
+.excluded li {
+  margin-top: var(--sp-1);
+}
+
+/* ---------- Comparador ---------- */
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  margin-bottom: var(--sp-3);
+}
+
+.chip {
+  display: inline-block;
+  padding: var(--sp-1) var(--sp-4);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  color: var(--text);
+  font-size: var(--fs-12);
+  text-decoration: none;
+}
+
+a.chip:hover {
+  border-color: var(--accent-500);
+}
+
+.chip[aria-current="true"] {
+  border-color: var(--celeste);
+  background: rgb(60 200 230 / 12%);
+  color: var(--cian);
+}
+
+.chip[aria-disabled="true"] {
+  border-style: dashed;
+  color: var(--muted);
+}
+
+.compare-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.compare-svg text {
+  fill: var(--muted);
+  font-family: inherit;
+  font-size: 11px;
+}
+
+.compare-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2) var(--sp-5);
+  margin-top: var(--sp-3);
+  font-size: var(--fs-12);
+}
+
+.compare-legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+}
+
+.swatch {
+  display: inline-block;
+  width: 16px;
+  height: 0;
+  border-top: 2px solid;
+}
+
+.swatch-0 {
+  border-top: 2px dashed #8b95a8;
+}
+
+.swatch-1 {
+  border-top-color: var(--accent-500);
+}
+
+.swatch-2 {
+  border-top-color: var(--celeste);
+}
+
+.swatch-3 {
+  border-top-color: var(--cian);
+}
+
+/* ---------- Referencias: cinta, dólares, riesgo país, sectores y ADR ---------- */
+.ticker-ref {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--sp-3);
+  padding: var(--sp-1) var(--sp-2);
+  white-space: nowrap;
+}
+
+/* Separa las referencias de los instrumentos. */
+.ticker-ref + li:not(.ticker-ref) {
+  padding-left: var(--sp-5);
+  border-left: 1px solid var(--border);
+}
+
+.date-label {
+  color: var(--muted);
+  font-size: var(--fs-11);
+}
+
+.no-data {
+  color: var(--muted);
+  font-style: italic;
+}
+
+.ref-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.ref-row {
+  display: grid;
+  grid-template-areas:
+    "id spark quote"
+    "meta meta meta";
+  grid-template-columns: minmax(0, 1fr) 56px auto;
+  align-items: center;
+  gap: var(--sp-1) var(--sp-3);
+  padding: var(--sp-3) 0;
+  border-bottom: 1px solid var(--divider);
+}
+
+.ref-row:last-child {
+  border-bottom: 0;
+}
+
+.ref-id {
+  display: flex;
+  grid-area: id;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.ref-label {
+  font-weight: 600;
+}
+
+.ref-name {
+  /* Se parte en líneas en vez de cortarse con "…": con el texto ampliado no se pierde nada (TAREA-13). */
+  color: var(--muted);
+  font-size: var(--fs-11);
+  overflow-wrap: anywhere;
+}
+
+.ref-spark {
+  grid-area: spark;
+}
+
+.ref-quote {
+  display: flex;
+  grid-area: quote;
+  flex-direction: column;
+  align-items: flex-end;
+  text-align: right;
+}
+
+.ref-value {
+  font-weight: 500;
+}
+
+.ref-pct {
+  font-size: var(--fs-11);
+}
+
+.ref-meta {
+  display: flex;
+  flex-wrap: wrap;
+  grid-area: meta;
+  justify-content: space-between;
+  gap: var(--sp-1) var(--sp-4);
+  font-size: var(--fs-12);
+}
+
+.ref-gap {
+  color: var(--accent-300);
+}
+
+.risk-quote {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--sp-2) var(--sp-4);
+  margin-bottom: var(--sp-3);
+}
+
+.risk-value {
+  font-size: var(--fs-26);
+  font-weight: 300;
+  line-height: 1.1;
+}
+
+.risk-change {
+  font-size: var(--fs-13);
+}
+
+.risk-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.risk-svg text {
+  fill: var(--muted);
+  font-family: inherit;
+  font-size: 11px;
+}
+
+.risk-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 140px), 1fr));
+  gap: var(--sp-3) var(--sp-4);
+  margin-top: var(--sp-3);
+}
+
+.risk-stats dt,
+.adr-summary dt {
+  color: var(--muted);
+  font-size: var(--fs-11);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.risk-stats dd {
+  display: flex;
+  flex-direction: column;
+  margin-top: var(--sp-1);
+}
+
+.sector-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  margin: var(--sp-3) 0;
+}
+
+.sector-row {
+  display: grid;
+  grid-template-columns: minmax(0, 11em) minmax(0, 1fr) 6.5em;
+  align-items: center;
+  gap: var(--sp-3);
+}
+
+.sector-name {
+  overflow-wrap: anywhere;
+}
+
+.sector-bar {
+  display: block;
+  width: 100%;
+  height: 14px;
+}
+
+.sector-pct {
+  font-size: var(--fs-12);
+  text-align: right;
+}
+
+.adr-summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
+  gap: var(--sp-4) var(--sp-5);
+  margin-bottom: var(--sp-4);
+}
+
+.adr-summary dd {
+  margin-top: var(--sp-1);
+}
+
+.adr-summary .date-label {
+  display: block;
+}
+
+/* La tabla de ADR se ve siempre: sin alto máximo, con scroll horizontal propio si no entra. */
+.table-wide {
+  max-height: none;
+}
+
+.adr-symbol {
+  display: block;
+  font-weight: 600;
+}
+
+.adr-name {
+  display: block;
+  color: var(--muted);
+  font-size: var(--fs-11);
+  font-weight: 400;
+}
+
+.currency-reason {
+  color: var(--warn);
+}
+
+/* ---------- Procedencia y pie ---------- */
+.provenance dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
+  gap: var(--sp-4) var(--sp-5);
+}
+
+.provenance dt {
+  color: var(--muted);
+  font-size: var(--fs-11);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.provenance dd {
+  margin-top: var(--sp-1);
+}
+
+.site-footer {
+  padding: 0 var(--sp-6) var(--sp-6);
+  color: var(--muted);
+  font-size: var(--fs-12);
+}
+
+.site-footer p {
+  padding: var(--sp-4) var(--sp-5);
+  border-radius: var(--r-md);
+}
+
+@media (max-width: 599px) {
+  .site-footer {
+    padding: 0 var(--sp-4) var(--sp-5);
+  }
+}
+
+/* ---------- Error ---------- */
+.error-box {
+  max-width: 560px;
+  margin: 15vh auto 0;
+  padding: var(--sp-6);
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  box-shadow: 0 0 0 1px var(--border);
+}
+
+.error-box h1 {
+  margin-bottom: var(--sp-3);
+  font-size: var(--fs-15);
+  font-weight: 500;
+}
+
+.error-box p {
+  margin-bottom: var(--sp-5);
+  color: var(--muted);
+}
+
+/* La franja DEMO conserva su color también en la pantalla de error (D-6). */
+.error-box .demo-tag {
+  color: var(--warn);
+}
+
+/* Radar de señales (TAREA-12): estados en color neutro, sin ranking. */
+.signal-status {
+  padding: var(--sp-1) var(--sp-2);
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm);
+  color: var(--text);
+  font-size: var(--fs-12);
+}
+
+.signal-detail {
+  margin: var(--sp-4) 0;
+  padding: var(--sp-4);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+}
+
+.signal-disclaimer {
+  margin: var(--sp-3) 0;
+  padding-left: var(--sp-3);
+  border-left: 2px solid var(--warn);
+  font-size: var(--fs-13);
+}
+
+.signal-fields {
+  display: grid;
+  gap: var(--sp-2);
+}
+
+.signal-fields div {
+  display: grid;
+  grid-template-columns: minmax(8rem, 14rem) 1fr;
+  gap: var(--sp-3);
+}
+
+.signal-fields dt {
+  color: var(--muted);
+  font-size: var(--fs-12);
+}
+
+.signal-fields dd {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 600px) {
+  .signal-fields div {
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+}
+
+/* La tabla del radar es de texto: alineada a la izquierda y con celdas que se parten, así entra a 390 px. */
+[data-table="radar"] th,
+[data-table="radar"] td {
+  text-align: left;
+  white-space: normal;
+}
+
+[data-radar-no-evaluadas] {
+  margin-top: var(--sp-4);
+}
+
+/* Pocas filas (5 ruedas): sin tope de altura, así ninguna queda escondida. */
+.radar-scroll {
+  max-height: none;
+}
+
+/* Objetivo de 24 px de alto como mínimo (WCAG 2.2, 2.5.8; TAREA-13). */
+[data-cerrar-senal] {
+  display: inline-block;
+  min-height: 24px;
+  padding: var(--sp-1) 0;
+}
+
+/*
+ * Cinta en pantallas angostas: los ítems pasan a varias líneas en vez de desplazarse, así a 320 px no hay scroll
+ * horizontal (reflujo, WCAG 1.4.10; TAREA-13). En pantallas anchas conserva el scroll propio.
+ */
+@media (max-width: 600px) {
+  .ticker {
+    overflow-x: visible;
+  }
+
+  .ticker ul {
+    flex-wrap: wrap;
+    width: auto;
+    gap: var(--sp-3) var(--sp-5);
+  }
+
+  .ticker a,
+  .ticker-ref,
+  .ticker-ref .demo-badge {
+    white-space: normal;
+  }
+
+  /* También el enlace de cada instrumento, así entra con el texto al 200 % (TAREA-17). */
+  .ticker-ref,
+  .ticker-track a {
+    flex-wrap: wrap;
+  }
+
+  .ticker-ref + li:not(.ticker-ref) {
+    padding-left: 0;
+    border-left: 0;
+  }
+}
+
+/* Estado de la rueda DEMO junto a la hora de los datos (TAREA-14). */
+.topbar-session {
+  display: block;
+  color: var(--muted);
+  font-size: var(--fs-12);
+}
+
+/* ---------- Vidrio de agua (TAREA-16) ---------- */
+.topbar {
+  margin-bottom: var(--sp-5);
+  box-shadow:
+    inset 0 -1px 0 var(--vidrio-aro),
+    0 16px 32px -20px var(--vidrio-sombra);
+}
+
+/* Fondo decorativo: tres columnas de vidrio con una palabra vertical cada una. Lo oculta aria-hidden. */
+.fondo {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 3vw;
+  padding: 0 4vw;
+  overflow: hidden;
+  background: linear-gradient(180deg, var(--fondo-arriba), var(--fondo-abajo));
+  pointer-events: none;
+  user-select: none;
+}
+
+.fondo-columna {
+  --profundidad: 1;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border-inline: 1px solid var(--vidrio-columna);
+  background: var(--vidrio-columna);
+  /* Parallax: VidrioInteractivo asigna --fondo-x y --fondo-y, entre -1 y 1, según el cursor. */
+  transform: translate3d(
+    calc(var(--fondo-x, 0) * var(--profundidad) * 10px),
+    calc(var(--fondo-y, 0) * var(--profundidad) * 8px),
+    0
+  );
+  transition: transform 600ms ease-out;
+}
+
+.fondo-columna:nth-child(2) {
+  --profundidad: 1.8;
+}
+
+.fondo-columna:nth-child(3) {
+  --profundidad: 2.6;
+}
+
+.fondo-palabra {
+  color: var(--vidrio-palabra);
+  font-size: clamp(5rem, 17vh, 14rem);
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  line-height: 1;
+  white-space: nowrap;
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+}
+
+/* Las definiciones del filtro no ocupan lugar. */
+.fondo-filtros {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+}
+
+/*
+ * Capas del panel, debajo del contenido (z-index -1 dentro del contexto de apilamiento del vidrio):
+ * ::before lleva el brillo que sigue al cursor y las cáusticas, y es la única capa con el filtro de agua;
+ * ::after lleva la onda. El texto nunca recibe el filtro.
+ */
+.panel::before,
+.panel::after {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  content: "";
+  opacity: 0;
+  pointer-events: none;
+}
+
+.panel::before {
+  background:
+    radial-gradient(420px circle at var(--luz-x, 50%) var(--luz-y, 50%), var(--vidrio-luz), transparent 70%),
+    repeating-radial-gradient(circle at 30% 20%, transparent 0 18px, var(--vidrio-caustica) 21px, transparent 25px);
+  clip-path: inset(0 round var(--r-lg));
+  transition: opacity 320ms ease-out;
+}
+
+.panel::after {
+  background: radial-gradient(
+    circle at var(--onda-x, 50%) var(--onda-y, 50%),
+    transparent calc(var(--onda-radio) - 3px),
+    var(--vidrio-onda) var(--onda-radio),
+    transparent calc(var(--onda-radio) + 16px)
+  );
+}
+
+/* Solo con movimiento permitido. VidrioInteractivo, además, no asigna nada con prefers-reduced-motion. */
+@media (prefers-reduced-motion: no-preference) {
+  .panel[data-vidrio="activo"]::before {
+    opacity: 1;
+    filter: url(#vidrio-agua);
+  }
+
+  /* Dos animaciones iguales: alternar el nombre reinicia la onda en cada entrada o clic. */
+  .panel[data-onda="a"]::after {
+    animation: onda-a 900ms ease-out;
+  }
+
+  .panel[data-onda="b"]::after {
+    animation: onda-b 900ms ease-out;
+  }
+
+  .chart-line {
+    stroke-dasharray: 1;
+    stroke-dashoffset: 1;
+    animation: dibujar-linea 1400ms cubic-bezier(0.22, 0.61, 0.36, 1) 120ms forwards;
+  }
+
+  .chart-area {
+    animation: aparecer 900ms ease-out 500ms both;
+  }
+
+  /* Cinta automática (TAREA-17): CintaAutomatica pone data-cinta después de la hidratación. */
+  .ticker[data-cinta="activa"] {
+    overflow-x: hidden;
+  }
+
+  .ticker[data-cinta="activa"] .ticker-copia {
+    display: flex;
+  }
+
+  .ticker[data-cinta="activa"] .ticker-pausa {
+    display: inline-flex;
+  }
+
+  /* En movimiento, la pista mide lo que miden los ítems y su copia, en una sola línea. */
+  .ticker[data-cinta="activa"] .ticker-track {
+    display: flex;
+    flex: none;
+    animation: cinta var(--cinta-duracion, 60s) linear infinite;
+  }
+
+  /*
+   * Se pausa con el botón, que la deja quieta hasta volver a tocarlo (WCAG 2.2.2), con el mouse sobre los ítems y con
+   * el foco en la cinta o en un enlace, venga del teclado, del mouse o de un toque: por eso :focus y no :focus-visible.
+   */
+  .ticker[data-cinta="activa"][data-pausa="si"] .ticker-track,
+  .ticker[data-cinta="activa"] .ticker-track:hover,
+  .ticker[data-cinta="activa"]:focus .ticker-track,
+  .ticker[data-cinta="activa"]:has(.ticker-track a:focus) .ticker-track {
+    animation-play-state: paused;
+  }
+
+  /*
+   * Pausada con el botón o con el foco en la propia cinta, se puede desplazar con las flechas, la rueda o el dedo para
+   * leer lo que quedó fuera; la pista queda donde estaba, sin saltar (TAREA-19, WCAG 2.1.1 y 1.4.4).
+   */
+  .ticker[data-cinta="activa"][data-pausa="si"],
+  .ticker[data-cinta="activa"]:focus {
+    overflow-x: auto;
+  }
+
+  /* Con el teclado en un enlace, la cinta vuelve a ser la de siempre: quieta y con scroll hasta el enlace. */
+  .ticker[data-cinta="activa"]:has(.ticker-track a:focus-visible) {
+    overflow-x: auto;
+  }
+
+  .ticker[data-cinta="activa"]:has(.ticker-track a:focus-visible) .ticker-track {
+    animation: none;
+  }
+}
+
+/* Inclinación de 3° como máximo, solo con mouse o lápiz (pointer: fine). */
+@media (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .panel {
+    transition: transform 240ms ease-out;
+  }
+
+  .panel[data-vidrio="activo"] {
+    transform: perspective(1400px) rotateX(var(--inclina-x, 0deg)) rotateY(var(--inclina-y, 0deg));
+  }
+}
+
+/* La copia es igual a los ítems: correr la pista la mitad de su ancho cierra el bucle sin saltos. */
+@keyframes cinta {
+  from {
+    transform: translateX(0);
+  }
+
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+@keyframes onda-a {
+  from {
+    --onda-radio: 0px;
+    opacity: 1;
+  }
+
+  to {
+    --onda-radio: 520px;
+    opacity: 0;
+  }
+}
+
+@keyframes onda-b {
+  from {
+    --onda-radio: 0px;
+    opacity: 1;
+  }
+
+  to {
+    --onda-radio: 520px;
+    opacity: 0;
+  }
+}
+
+@keyframes dibujar-linea {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes aparecer {
+  from {
+    opacity: 0;
+  }
+}
